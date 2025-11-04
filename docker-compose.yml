@@ -1,0 +1,172 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: happy_homes_postgres
+    environment:
+      POSTGRES_DB: happy_homes_db
+      POSTGRES_USER: happy_homes
+      POSTGRES_PASSWORD: your_secure_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+
+  # Redis for Caching and Session Storage
+  redis:
+    image: redis:7-alpine
+    container_name: happy_homes_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Flask Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: happy_homes_backend
+    environment:
+      - FLASK_ENV=production
+      - DATABASE_URL=postgresql://mihir:8DKc6mtQC&ZYe$@34.130.222.157:5432/employee_db
+      - YOUTUBE_API_KEY=AIzaSyAwJ7eo5f-PDHgAKrHLhr-cwNxtcW9NtNg
+      - PROXY_LINK=http://atman:123@34.130.222.157:3128
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=your-super-secret-key-change-in-production
+      - JWT_SECRET_KEY=your-jwt-secret-key
+      - INSTAGRAM_ACCESS_TOKEN=${INSTAGRAM_ACCESS_TOKEN}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
+      - GOOGLE_TRENDS_API_KEY=${GOOGLE_TRENDS_API_KEY}
+    volumes:
+      - ./backend:/app
+      - backend_uploads:/app/uploads
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+
+  # Apache Airflow
+  airflow-webserver:
+    image: apache/airflow:2.7.3
+    container_name: happy_homes_airflow_webserver
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://happy_homes:your_secure_password@postgres:5432/happy_homes_db
+      - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=true
+      - AIRFLOW__CORE__LOAD_EXAMPLES=false
+      - AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+      - AIRFLOW__WEBSERVER__EXPOSE_CONFIG=true
+      - AIRFLOW_CONN_POSTGRES_DEFAULT=postgresql://happy_homes:your_secure_password@postgres:5432/happy_homes_db
+    volumes:
+      - ./backend/airflow/dags:/opt/airflow/dags
+      - ./backend/app:/opt/airflow/app
+      - airflow_logs:/opt/airflow/logs
+      - airflow_plugins:/opt/airflow/plugins
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+    command: >
+      bash -c "
+        airflow db init &&
+        airflow users create \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@happyhomes.com \
+          --password admin &&
+        airflow webserver
+      "
+
+  airflow-scheduler:
+    image: apache/airflow:2.7.3
+    container_name: happy_homes_airflow_scheduler
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://happy_homes:your_secure_password@postgres:5432/happy_homes_db
+      - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=true
+      - AIRFLOW__CORE__LOAD_EXAMPLES=false
+      - AIRFLOW_CONN_POSTGRES_DEFAULT=postgresql://happy_homes:your_secure_password@postgres:5432/happy_homes_db
+    volumes:
+      - ./backend/airflow/dags:/opt/airflow/dags
+      - ./backend/app:/opt/airflow/app
+      - airflow_logs:/opt/airflow/logs
+      - airflow_plugins:/opt/airflow/plugins
+    depends_on:
+      - postgres
+      - airflow-webserver
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+    command: airflow scheduler
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: happy_homes_frontend
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000/api
+      - REACT_APP_SOCKET_URL=http://localhost:5000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+
+  # Nginx Reverse Proxy (Optional - for production)
+  nginx:
+    image: nginx:alpine
+    container_name: happy_homes_nginx
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - backend_uploads:/var/www/uploads
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - happy_homes_network
+    restart: unless-stopped
+    profiles:
+      - production
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_uploads:
+  airflow_logs:
+  airflow_plugins:
+
+networks:
+  happy_homes_network:
+    driver: bridge

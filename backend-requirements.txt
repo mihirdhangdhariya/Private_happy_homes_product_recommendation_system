@@ -1,0 +1,80 @@
+# Happy Homes Product Recommendation System - Backend Dependencies
+
+# Core Flask Framework
+Flask
+Flask-SQLAlchemy
+Flask-SocketIO
+Flask-CORS
+Flask-JWT-Extended
+
+# Database
+psycopg2-binary
+SQLAlchemy
+alembic
+
+# Web Scraping & APIs
+requests
+beautifulsoup4
+selenium
+scrapy
+
+# Social Media APIs
+google-api-python-client
+facebook-sdk
+tweepy
+instaloader
+
+# Data Processing
+pandas
+numpy
+scipy
+
+# Machine Learning
+scikit-learn
+tensorflow
+
+# Task Scheduling & Background Jobs
+apache-airflow
+celery
+redis
+
+# Caching
+Flask-Caching
+
+# Environment & Config
+python-dotenv
+pydantic
+
+# Monitoring & Logging
+sentry-sdk
+python-json-logger
+
+# Development & Testing
+pytest
+pytest-flask
+black
+flake8
+
+# API Documentation
+flask-restx
+marshmallow
+
+# Security
+bcrypt
+cryptography
+
+# Date/Time Handling
+python-dateutil
+pytz
+
+# HTTP Client
+httpx
+
+# Image Processing (for product images)
+Pillow
+
+# Excel/CSV handling
+openpyxl
+
+# Mathematical calculations
+sympy
